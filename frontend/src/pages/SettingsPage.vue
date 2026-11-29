@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAuthStore } from '@/stores/auth'
@@ -25,23 +25,11 @@ const { isDark } = useTheme()
 const updateMutation = useUpdateWorkspace()
 const deleteMutation = useDeleteWorkspace()
 
-// ui state: general
+// ui state
 
-const workspaceName = ref('')
-const nameError = ref('')
-const nameIsSaved = ref(false)
-
-// ui state: theme
-
-const primaryColor = ref('#4F46E5')
-const accentColor = ref('#f0f0f4')
-const themeIsSaved = ref(false)
-const themeError = ref('')
-
-// ui state: danger zone
-
-const deleteConfirmSlug = ref('')
-const deleteError = ref('')
+const generalForm = reactive({ name: '', error: '', isSaved: false })
+const themeForm = reactive({ primaryColor: '#4F46E5', accentColor: '#f0f0f4', error: '', isSaved: false })
+const deleteForm = reactive({ confirmSlug: '', error: '' })
 
 // computed
 
@@ -50,58 +38,58 @@ const isOwner = computed(
 )
 
 const canDelete = computed(
-  () => deleteConfirmSlug.value === workspaceStore.current?.slug,
+  () => deleteForm.confirmSlug === workspaceStore.current?.slug,
 )
 
 // actions
 
 async function saveName() {
-  nameError.value = ''
-  nameIsSaved.value = false
-  if (!workspaceName.value.trim()) {
-    nameError.value = 'Name is required.'
+  generalForm.error = ''
+  generalForm.isSaved = false
+  if (!generalForm.name.trim()) {
+    generalForm.error = 'Name is required.'
     return
   }
   try {
     await updateMutation.mutateAsync({
       workspaceId: workspaceStore.current!.id,
-      body: { name: workspaceName.value.trim() },
+      body: { name: generalForm.name.trim() },
     })
-    nameIsSaved.value = true
-    setTimeout(() => (nameIsSaved.value = false), 2000)
+    generalForm.isSaved = true
+    setTimeout(() => (generalForm.isSaved = false), 2000)
   } catch (e) {
-    nameError.value = e instanceof ApiError ? e.detail : 'Failed to save.'
+    generalForm.error = e instanceof ApiError ? e.detail : 'Failed to save.'
   }
 }
 
 async function saveTheme() {
-  themeError.value = ''
-  themeIsSaved.value = false
+  themeForm.error = ''
+  themeForm.isSaved = false
   try {
     await updateMutation.mutateAsync({
       workspaceId: workspaceStore.current!.id,
       body: {
         theme_config: {
-          primary_color: primaryColor.value,
-          accent_color: accentColor.value,
+          primary_color: themeForm.primaryColor,
+          accent_color: themeForm.accentColor,
         },
       },
     })
-    themeIsSaved.value = true
-    setTimeout(() => (themeIsSaved.value = false), 2000)
+    themeForm.isSaved = true
+    setTimeout(() => (themeForm.isSaved = false), 2000)
   } catch (e) {
-    themeError.value = e instanceof ApiError ? e.detail : 'Failed to save theme.'
+    themeForm.error = e instanceof ApiError ? e.detail : 'Failed to save theme.'
   }
 }
 
 async function handleDelete() {
   if (!canDelete.value) return
-  deleteError.value = ''
+  deleteForm.error = ''
   try {
     await deleteMutation.mutateAsync(workspaceStore.current!.id)
     router.push('/workspaces')
   } catch (e) {
-    deleteError.value = e instanceof ApiError ? e.detail : 'Failed to delete workspace.'
+    deleteForm.error = e instanceof ApiError ? e.detail : 'Failed to delete workspace.'
   }
 }
 
@@ -127,11 +115,11 @@ const presetColors = [
 
 onMounted(() => {
   if (workspaceStore.current) {
-    workspaceName.value = workspaceStore.current.name
+    generalForm.name = workspaceStore.current.name
     const savedTheme = workspaceStore.current.theme_config
     if (savedTheme) {
-      if (savedTheme.primary_color) primaryColor.value = savedTheme.primary_color
-      if (savedTheme.accent_color) accentColor.value = savedTheme.accent_color
+      if (savedTheme.primary_color) themeForm.primaryColor = savedTheme.primary_color
+      if (savedTheme.accent_color) themeForm.accentColor = savedTheme.accent_color
     }
   }
 })
@@ -152,20 +140,20 @@ onMounted(() => {
       <form @submit.prevent="saveName" class="space-y-4">
         <div class="space-y-2">
           <UiLabel for="ws-name">Workspace name</UiLabel>
-          <UiInput id="ws-name" v-model="workspaceName" required />
+          <UiInput id="ws-name" v-model="generalForm.name" required />
         </div>
         <div class="space-y-2">
           <UiLabel for="ws-slug">URL slug</UiLabel>
           <UiInput id="ws-slug" :model-value="workspaceStore.current?.slug ?? ''" disabled />
           <p class="text-xs text-muted-foreground">The URL slug cannot be changed after creation.</p>
         </div>
-        <p v-if="nameError" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {{ nameError }}
+        <p v-if="generalForm.error" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {{ generalForm.error }}
         </p>
         <UiButton size="sm" :disabled="updateMutation.isPending.value">
           <UiSpinner v-if="updateMutation.isPending.value" class="h-4 w-4" />
-          <Check v-else-if="nameIsSaved" class="mr-1 h-4 w-4" />
-          <span>{{ nameIsSaved ? 'Saved' : 'Save changes' }}</span>
+          <Check v-else-if="generalForm.isSaved" class="mr-1 h-4 w-4" />
+          <span>{{ generalForm.isSaved ? 'Saved' : 'Save changes' }}</span>
         </UiButton>
       </form>
     </UiCard>
@@ -213,24 +201,24 @@ onMounted(() => {
               <label class="relative cursor-pointer">
                 <div
                   class="h-9 w-9 rounded-md border shadow-sm"
-                  :style="{ backgroundColor: primaryColor }"
+                  :style="{ backgroundColor: themeForm.primaryColor }"
                 />
                 <input
                   type="color"
-                  v-model="primaryColor"
+                  v-model="themeForm.primaryColor"
                   class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </label>
-              <UiInput v-model="primaryColor" class="max-w-28 font-mono text-xs" />
+              <UiInput v-model="themeForm.primaryColor" class="max-w-28 font-mono text-xs" />
             </div>
             <div class="flex gap-1.5 mt-1">
               <button
                 v-for="color in presetColors"
                 :key="color"
                 class="h-6 w-6 rounded-md border transition-transform hover:scale-110"
-                :class="primaryColor === color ? 'ring-2 ring-ring ring-offset-2' : ''"
+                :class="themeForm.primaryColor === color ? 'ring-2 ring-ring ring-offset-2' : ''"
                 :style="{ backgroundColor: color }"
-                @click="primaryColor = color"
+                @click="themeForm.primaryColor = color"
               />
             </div>
           </div>
@@ -241,26 +229,26 @@ onMounted(() => {
               <label class="relative cursor-pointer">
                 <div
                   class="h-9 w-9 rounded-md border shadow-sm"
-                  :style="{ backgroundColor: accentColor }"
+                  :style="{ backgroundColor: themeForm.accentColor }"
                 />
                 <input
                   type="color"
-                  v-model="accentColor"
+                  v-model="themeForm.accentColor"
                   class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </label>
-              <UiInput v-model="accentColor" class="max-w-28 font-mono text-xs" />
+              <UiInput v-model="themeForm.accentColor" class="max-w-28 font-mono text-xs" />
             </div>
           </div>
         </div>
 
-        <p v-if="themeError" class="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {{ themeError }}
+        <p v-if="themeForm.error" class="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {{ themeForm.error }}
         </p>
         <UiButton class="mt-4" size="sm" :disabled="updateMutation.isPending.value" @click="saveTheme">
           <UiSpinner v-if="updateMutation.isPending.value" class="h-4 w-4" />
-          <Check v-else-if="themeIsSaved" class="mr-1 h-4 w-4" />
-          <span>{{ themeIsSaved ? 'Saved' : 'Save theme' }}</span>
+          <Check v-else-if="themeForm.isSaved" class="mr-1 h-4 w-4" />
+          <span>{{ themeForm.isSaved ? 'Saved' : 'Save theme' }}</span>
         </UiButton>
       </div>
     </UiCard>
@@ -284,12 +272,12 @@ onMounted(() => {
           </UiLabel>
           <UiInput
             id="delete-confirm"
-            v-model="deleteConfirmSlug"
+            v-model="deleteForm.confirmSlug"
             :placeholder="workspaceStore.current?.slug"
           />
         </div>
-        <p v-if="deleteError" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {{ deleteError }}
+        <p v-if="deleteForm.error" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {{ deleteForm.error }}
         </p>
         <UiButton
           variant="destructive"

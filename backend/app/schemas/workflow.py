@@ -90,6 +90,11 @@ class NodeResultSchema(BaseModel):
     duration_ms: int = 0
 
 
+class WorkflowRunQueued(BaseModel):
+    execution_id: uuid.UUID
+    status: str
+
+
 class WorkflowRunResponse(BaseModel):
     execution_id: uuid.UUID
     status: str

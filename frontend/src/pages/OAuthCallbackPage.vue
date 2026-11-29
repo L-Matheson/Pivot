@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOAuthCallback } from '@/composables/useConnections'
 import UiSpinner from '@/components/ui/spinner.vue'
@@ -8,8 +8,8 @@ import UiSpinner from '@/components/ui/spinner.vue'
 
 const route = useRoute()
 const router = useRouter()
-const workspaceId = ref(route.params.workspaceId as string)
-const provider = ref(route.params.provider as string)
+const workspaceId = computed(() => route.params.workspaceId as string)
+const provider = computed(() => route.params.provider as string)
 
 // data
 

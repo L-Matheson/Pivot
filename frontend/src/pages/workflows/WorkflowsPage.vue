@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
+import { ref, reactive, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/button.vue'
 import UiCard from '@/components/ui/card.vue'
@@ -24,8 +24,7 @@ const createMutation = useCreateWorkflow(workspaceId)
 
 const dialogMounted = ref(false)
 const dialogVisible = ref(false)
-const newName = ref('')
-const newDescription = ref('')
+const createForm = reactive({ name: '', description: '' })
 const nameInputRef = ref<InstanceType<typeof UiInput> | null>(null)
 
 // computed
@@ -37,8 +36,8 @@ const activeWorkflows = computed(() =>
 // actions
 
 function openCreateDialog() {
-  newName.value = ''
-  newDescription.value = ''
+  createForm.name = ''
+  createForm.description = ''
   dialogMounted.value = true
   requestAnimationFrame(() => {
     dialogVisible.value = true
@@ -57,10 +56,10 @@ function closeDialog() {
 }
 
 async function submitCreate() {
-  if (!newName.value.trim()) return
+  if (!createForm.name.trim()) return
   const workflow = await createMutation.mutateAsync({
-    name: newName.value.trim(),
-    description: newDescription.value.trim(),
+    name: createForm.name.trim(),
+    description: createForm.description.trim(),
   })
   closeDialog()
   router.push({
@@ -105,10 +104,10 @@ function openWorkflow(workflowId: string) {
       <button
         v-for="workflow in activeWorkflows"
         :key="workflow.id"
-        class="text-left"
+        class="cursor-pointer text-left"
         @click="openWorkflow(workflow.id)"
       >
-        <UiCard class="group p-4 transition-colors hover:border-primary">
+        <UiCard class="group p-4 transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-md hover:shadow-primary/10">
           <div class="flex items-start justify-between">
             <div class="flex items-center gap-3">
               <div class="rounded-md bg-primary/10 p-2">
@@ -182,7 +181,7 @@ function openWorkflow(workflowId: string) {
                 <UiInput
                   id="workflow-name"
                   ref="nameInputRef"
-                  v-model="newName"
+                  v-model="createForm.name"
                   placeholder="e.g. Invoice Processor"
                   class="mt-1"
                 />
@@ -191,7 +190,7 @@ function openWorkflow(workflowId: string) {
                 <UiLabel for="workflow-desc">Description <span class="text-muted-foreground font-normal">(optional)</span></UiLabel>
                 <UiInput
                   id="workflow-desc"
-                  v-model="newDescription"
+                  v-model="createForm.description"
                   placeholder="What does this workflow do?"
                   class="mt-1"
                 />
@@ -200,7 +199,7 @@ function openWorkflow(workflowId: string) {
                 <UiButton variant="ghost" type="button" @click="closeDialog">
                   Cancel
                 </UiButton>
-                <UiButton type="submit" :disabled="!newName.trim() || createMutation.isPending.value">
+                <UiButton type="submit" :disabled="!createForm.name.trim() || createMutation.isPending.value">
                   {{ createMutation.isPending.value ? 'Creating...' : 'Create & open editor' }}
                 </UiButton>
               </div>

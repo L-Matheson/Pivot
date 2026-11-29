@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/services/api'
@@ -18,8 +18,7 @@ const auth = useAuthStore()
 
 // ui state
 
-const email = ref('')
-const password = ref('')
+const form = reactive({ email: '', password: '' })
 const loginError = ref('')
 const isSubmitting = ref(false)
 
@@ -29,7 +28,7 @@ async function handleSubmit() {
   loginError.value = ''
   isSubmitting.value = true
   try {
-    await auth.login(email.value, password.value)
+    await auth.login(form.email, form.password)
     const redirectPath = (route.query.redirect as string) ?? '/workspaces'
     router.push(redirectPath)
   } catch (e) {
@@ -56,7 +55,7 @@ async function handleSubmit() {
           <UiLabel for="email">Email</UiLabel>
           <UiInput
             id="email"
-            v-model="email"
+            v-model="form.email"
             type="email"
             placeholder="you@example.com"
             required
@@ -67,7 +66,7 @@ async function handleSubmit() {
           <UiLabel for="password">Password</UiLabel>
           <UiInput
             id="password"
-            v-model="password"
+            v-model="form.password"
             type="password"
             placeholder="Enter your password"
             required

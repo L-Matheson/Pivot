@@ -47,6 +47,9 @@ class Settings(BaseSettings):
 
     encryption_key: str = ""
 
+    celery_broker_url: str = "redis://localhost:6379/1"
+    celery_result_backend: str = "redis://localhost:6379/1"
+
     google_client_id: str = ""
     google_client_secret: str = ""
 

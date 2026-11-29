@@ -6,19 +6,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlmodel import select
 
 from app.core.auth import CurrentUserDep, PermissionRequired
-from app.core.config import settings
 from app.core.db import SessionDep
 from app.core.graph import validate_definition
-from app.engine import run_workflow
-from app.engine.base import ExecutionContext
 from app.models.base import utc_now
+from app.models.execution import WorkflowExecution
 from app.models.workflow import Workflow
 from app.schemas.workflow import (
     WorkflowCreate,
     WorkflowDefinition,
     WorkflowListItem,
     WorkflowRead,
-    WorkflowRunResponse,
+    WorkflowRunQueued,
     WorkflowUpdate,
 )
 
@@ -204,7 +202,7 @@ def run_workflow_endpoint(
     workflow_id: uuid.UUID,
     session: SessionDep,
     user: CurrentUserDep,
-) -> WorkflowRunResponse:
+) -> WorkflowRunQueued:
     workflow = session.get(Workflow, workflow_id)
     if workflow is None or workflow.workspace_id != workspace_id:
         raise HTTPException(
@@ -220,27 +218,23 @@ def run_workflow_endpoint(
             detail={"validation_errors": errors},
         )
 
-    ctx = ExecutionContext(
+    execution = WorkflowExecution(
+        workflow_id=workflow_id,
         workspace_id=workspace_id,
-        user_id=user.id,
-        session=session,
-        encryption_key=settings.encryption_key,
+        triggered_by=user.id,
+        status="queued",
     )
-    result = run_workflow(definition, ctx, workflow_id=workflow_id)
+    session.add(execution)
+    session.commit()
+    session.refresh(execution)
 
-    return WorkflowRunResponse(
-        execution_id=result.execution_id,
-        status=result.status,
-        node_results=[
-            {
-                "node_id": nr.node_id,
-                "status": nr.status,
-                "output": nr.output,
-                "error": nr.error,
-                "duration_ms": nr.duration_ms,
-            }
-            for nr in result.node_results
-        ],
-        started_at=result.started_at,
-        finished_at=result.finished_at,
+    from app.worker.tasks import execute_workflow_task
+
+    execute_workflow_task.delay(
+        str(workflow_id),
+        str(workspace_id),
+        str(user.id),
+        str(execution.id),
     )
+
+    return WorkflowRunQueued(execution_id=execution.id, status="queued")

@@ -60,6 +60,8 @@ def run_workflow(
     definition: WorkflowDefinition,
     context: ExecutionContext,
     workflow_id: uuid.UUID | None = None,
+    execution_id: uuid.UUID | None = None,
+    trigger_inputs: dict[str, Any] | None = None,
 ) -> WorkflowRunResult:
     errors = validate_definition(definition)
     if errors:
@@ -72,14 +74,21 @@ def run_workflow(
 
     started_at = datetime.now(UTC)
 
-    execution = WorkflowExecution(
-        workflow_id=workflow_id or uuid.uuid4(),
-        workspace_id=context.workspace_id,
-        triggered_by=context.user_id,
-        status="running",
-        started_at=started_at,
-    )
-    context.session.add(execution)
+    if execution_id:
+        execution = context.session.get(WorkflowExecution, execution_id)
+        if execution is None:
+            raise ValueError(f"WorkflowExecution {execution_id} not found.")
+        execution.status = "running"
+        execution.started_at = started_at
+    else:
+        execution = WorkflowExecution(
+            workflow_id=workflow_id or uuid.uuid4(),
+            workspace_id=context.workspace_id,
+            triggered_by=context.user_id,
+            status="running",
+            started_at=started_at,
+        )
+        context.session.add(execution)
     context.session.flush()
 
     node_rows: dict[str, NodeExecution] = {}
@@ -136,6 +145,9 @@ def run_workflow(
         for pred_id, _ in predecessors.get(node_id, []):
             if pred_id in outputs:
                 inputs[pred_id] = outputs[pred_id]
+
+        if trigger_inputs and not predecessors.get(node_id):
+            inputs["_trigger_data"] = trigger_inputs
 
         row.status = "running"
         row.input_data = inputs

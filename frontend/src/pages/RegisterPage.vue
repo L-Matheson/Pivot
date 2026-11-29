@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/services/api'
@@ -17,10 +17,7 @@ const auth = useAuthStore()
 
 // ui state
 
-const displayName = ref('')
-const email = ref('')
-const password = ref('')
-const confirmPassword = ref('')
+const form = reactive({ displayName: '', email: '', password: '', confirmPassword: '' })
 const registerError = ref('')
 const isSubmitting = ref(false)
 
@@ -29,19 +26,19 @@ const isSubmitting = ref(false)
 async function handleSubmit() {
   registerError.value = ''
 
-  if (password.value !== confirmPassword.value) {
+  if (form.password !== form.confirmPassword) {
     registerError.value = 'Passwords do not match.'
     return
   }
 
-  if (password.value.length < 8) {
+  if (form.password.length < 8) {
     registerError.value = 'Password must be at least 8 characters.'
     return
   }
 
   isSubmitting.value = true
   try {
-    await auth.register(email.value, password.value, displayName.value)
+    await auth.register(form.email, form.password, form.displayName)
     router.push('/workspaces')
   } catch (e) {
     registerError.value = e instanceof ApiError ? e.detail : 'An unexpected error occurred.'
@@ -67,7 +64,7 @@ async function handleSubmit() {
           <UiLabel for="displayName">Name</UiLabel>
           <UiInput
             id="displayName"
-            v-model="displayName"
+            v-model="form.displayName"
             placeholder="Your name"
             required
           />
@@ -77,7 +74,7 @@ async function handleSubmit() {
           <UiLabel for="email">Email</UiLabel>
           <UiInput
             id="email"
-            v-model="email"
+            v-model="form.email"
             type="email"
             placeholder="you@example.com"
             required
@@ -88,7 +85,7 @@ async function handleSubmit() {
           <UiLabel for="password">Password</UiLabel>
           <UiInput
             id="password"
-            v-model="password"
+            v-model="form.password"
             type="password"
             placeholder="At least 8 characters"
             required
@@ -99,7 +96,7 @@ async function handleSubmit() {
           <UiLabel for="confirmPassword">Confirm password</UiLabel>
           <UiInput
             id="confirmPassword"
-            v-model="confirmPassword"
+            v-model="form.confirmPassword"
             type="password"
             placeholder="Repeat your password"
             required

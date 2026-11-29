@@ -19,20 +19,9 @@ import {
   UserCheck,
   Zap,
 } from 'lucide-vue-next'
+import type { NodeCategory, NodeDefinition, CategorySection, NodeHelpItem } from '@/types/workflow'
 
-export type NodeCategory = 'trigger' | 'action' | 'logic'
-
-export interface NodeDefinition {
-  slug: string
-  label: string
-  category: NodeCategory
-  component: string
-  icon: LucideIcon
-  description: string
-  requiresConnection: boolean
-  helpText: string
-  helpSteps: string[]
-}
+export type { NodeCategory, NodeDefinition, CategorySection, NodeHelpItem }
 
 export const CATEGORY_COLORS: Record<NodeCategory, string> = {
   trigger: 'emerald',
@@ -182,28 +171,11 @@ export function nodesByCategory(category: NodeCategory): NodeDefinition[] {
   return definitions.filter((d) => d.category === category)
 }
 
-export interface CategorySection {
-  id: string
-  label: string
-  color: string
-  description: string
-  category: NodeCategory
-}
-
 export const CATEGORY_SECTIONS: ReadonlyArray<CategorySection> = [
   { id: 'triggers', label: 'Triggers', color: 'emerald', category: 'trigger', description: 'Events that start a workflow. Every workflow needs exactly one trigger.' },
   { id: 'actions',  label: 'Actions',  color: 'blue',    category: 'action',  description: 'Operations that do something: send a message, call an API, write data, or reshape output.' },
   { id: 'logic',    label: 'Logic',    color: 'amber',   category: 'logic',   description: 'Control flow: branch, loop, or run steps in parallel.' },
 ]
-
-export interface NodeHelpItem {
-  id: string
-  label: string
-  icon: LucideIcon
-  color: 'emerald' | 'blue' | 'amber'
-  what: string
-  how: string[]
-}
 
 export function buildHelpItems(category?: NodeCategory): NodeHelpItem[] {
   const source = category ? nodesByCategory(category) : definitions
@@ -219,7 +191,7 @@ export function buildHelpItems(category?: NodeCategory): NodeHelpItem[] {
 
 export function buildVueFlowNodeTypes(): Record<string, Component> {
   const components = import.meta.glob<{ default: Component }>(
-    './components/*Node.vue',
+    './components/nodes/*Node.vue',
     { eager: true },
   )
 

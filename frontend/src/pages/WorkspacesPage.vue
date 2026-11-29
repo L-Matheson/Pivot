@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, reactive, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -29,8 +29,7 @@ const createMutation = useCreateWorkspace()
 // ui state
 
 const showCreateForm = ref(false)
-const newWorkspaceName = ref('')
-const newWorkspaceSlug = ref('')
+const createForm = reactive({ name: '', slug: '' })
 const createError = ref('')
 
 // actions
@@ -41,7 +40,7 @@ function enterWorkspace(workspace: WorkspaceRead) {
 }
 
 function generateSlug() {
-  newWorkspaceSlug.value = newWorkspaceName.value
+  createForm.slug = createForm.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
@@ -51,7 +50,7 @@ function generateSlug() {
 async function handleCreate() {
   createError.value = ''
   try {
-    const created = await createMutation.mutateAsync({ name: newWorkspaceName.value, slug: newWorkspaceSlug.value })
+    const created = await createMutation.mutateAsync({ name: createForm.name, slug: createForm.slug })
     enterWorkspace(created)
   } catch (e) {
     createError.value = e instanceof ApiError ? e.detail : 'Failed to create workspace.'
@@ -106,7 +105,7 @@ watch(workspaces, (workspaceList) => {
             <UiLabel for="ws-name">Workspace name</UiLabel>
             <UiInput
               id="ws-name"
-              v-model="newWorkspaceName"
+              v-model="createForm.name"
               placeholder="My Business"
               required
               @input="generateSlug"
@@ -114,7 +113,7 @@ watch(workspaces, (workspaceList) => {
           </div>
           <div class="space-y-2">
             <UiLabel for="ws-slug">URL slug</UiLabel>
-            <UiInput id="ws-slug" v-model="newWorkspaceSlug" placeholder="my-business" required />
+            <UiInput id="ws-slug" v-model="createForm.slug" placeholder="my-business" required />
             <p class="text-xs text-muted-foreground">Used in URLs. Letters, numbers, and hyphens only.</p>
           </div>
           <p v-if="createError" class="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -148,7 +147,7 @@ watch(workspaces, (workspaceList) => {
         <button
           v-for="workspace in workspaces"
           :key="workspace.id"
-          class="group flex w-full items-center gap-4 rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary"
+          class="group flex w-full cursor-pointer items-center gap-4 rounded-lg border bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-md hover:shadow-primary/10"
           @click="enterWorkspace(workspace)"
         >
           <UiAvatar :name="workspace.name" />

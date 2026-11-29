@@ -19,29 +19,28 @@ export function useConnectionList(workspaceId: Ref<string>) {
 
 // mutations
 
-export function useDeleteConnection(workspaceId: Ref<string>) {
+export function useConnections(workspaceId: Ref<string>) {
   const queryClient = useQueryClient()
-  return useMutation({
+
+  const remove = useMutation({
     mutationFn: (connectionId: string) =>
       deleteConnection(workspaceId.value, connectionId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['connections', workspaceId.value] })
     },
   })
-}
 
-export function useTestConnection(workspaceId: Ref<string>) {
-  return useMutation({
+  const test = useMutation({
     mutationFn: (connectionId: string) =>
       testConnection(workspaceId.value, connectionId),
   })
-}
 
-export function useOAuthAuthorize(workspaceId: Ref<string>) {
-  return useMutation({
+  const authorize = useMutation({
     mutationFn: (provider: string) =>
       oauthAuthorize(workspaceId.value, provider),
   })
+
+  return { remove, test, authorize }
 }
 
 export function useOAuthCallback(workspaceId: Ref<string>) {

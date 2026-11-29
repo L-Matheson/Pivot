@@ -1,3 +1,36 @@
+import type { LucideIcon } from 'lucide-vue-next'
+
+export type NodeCategory = 'trigger' | 'action' | 'logic'
+
+export interface NodeDefinition {
+  slug: string
+  label: string
+  category: NodeCategory
+  component: string
+  icon: LucideIcon
+  description: string
+  requiresConnection: boolean
+  helpText: string
+  helpSteps: string[]
+}
+
+export interface CategorySection {
+  id: string
+  label: string
+  color: string
+  description: string
+  category: NodeCategory
+}
+
+export interface NodeHelpItem {
+  id: string
+  label: string
+  icon: LucideIcon
+  color: 'emerald' | 'blue' | 'amber'
+  what: string
+  how: string[]
+}
+
 export interface WorkflowNode {
   id: string
   type: string

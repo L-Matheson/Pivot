@@ -1,16 +1,12 @@
 // @ts-nocheck — VueFlow generics cause TS2589 deep recursion with vue-tsc
-import { ref, computed, watch, type Ref } from 'vue'
-import { useQueryClient } from '@tanstack/vue-query'
+import { ref, computed, watch, reactive, type Ref } from 'vue'
 import { useVueFlow, type Node, type Edge } from '@vue-flow/core'
 import { useWorkflow, useUpdateWorkflow } from '@/composables/useWorkflows'
-import { runWorkflow } from '@/services/api/executions'
+import { useAutoSave } from '@/composables/useAutoSave'
+import { useWorkflowExecution } from '@/composables/useWorkflowExecution'
 import { SLUG_TO_COMPONENT, SLUG_TO_LABEL } from '@/features/workflows/registry'
-import type { WorkflowRunResponse } from '@/types/execution'
-
-export type AutoSaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<string>) {
-  const queryClient = useQueryClient()
   const { data: workflow, isLoading } = useWorkflow(workspaceId, workflowId)
   const updateMutation = useUpdateWorkflow(workspaceId, workflowId)
 
@@ -19,13 +15,6 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
   const nodes = ref<Node[]>([])
   const edges = ref<Edge[]>([])
   const loaded = ref(false)
-
-  // selection — by ID so the reference never goes stale
-
-  const selectedNodeId = ref<string | null>(null)
-  const selectedNode = computed(() =>
-    selectedNodeId.value ? nodes.value.find((n) => n.id === selectedNodeId.value) ?? null : null,
-  )
 
   // name editing
 
@@ -41,14 +30,10 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
     if (!workflowName.value.trim() && workflow.value) {
       workflowName.value = workflow.value.name
     }
-    scheduleAutoSave()
+    autoSave.schedule()
   }
 
-  // auto-save
-
-  const autoSaveStatus = ref<AutoSaveStatus>('idle')
-  let saveTimer: ReturnType<typeof setTimeout> | null = null
-  let saveVersion = 0
+  // serialization
 
   function buildDefinition() {
     return {
@@ -68,100 +53,30 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
     }
   }
 
-  function scheduleAutoSave() {
-    if (!loaded.value) return
-    if (saveTimer) clearTimeout(saveTimer)
-    autoSaveStatus.value = 'idle'
-    saveTimer = setTimeout(() => doAutoSave(), 1500)
-  }
+  // auto-save
 
-  async function doAutoSave() {
-    saveTimer = null
-    const version = ++saveVersion
-    autoSaveStatus.value = 'saving'
-    try {
-      await updateMutation.mutateAsync({
-        name: workflowName.value,
-        definition: buildDefinition(),
-      })
-      if (saveVersion === version) {
-        autoSaveStatus.value = 'saved'
-        setTimeout(() => {
-          if (autoSaveStatus.value === 'saved') autoSaveStatus.value = 'idle'
-        }, 3000)
-      }
-    } catch {
-      if (saveVersion === version) {
-        autoSaveStatus.value = 'error'
-      }
-    }
-  }
-
-  function flushSave() {
-    if (saveTimer) {
-      clearTimeout(saveTimer)
-      saveTimer = null
-      doAutoSave()
-    }
-  }
-
-  async function saveWorkflow() {
-    if (saveTimer) {
-      clearTimeout(saveTimer)
-      saveTimer = null
-    }
-    autoSaveStatus.value = 'saving'
-    const version = ++saveVersion
-    try {
-      await updateMutation.mutateAsync({
-        name: workflowName.value,
-        definition: buildDefinition(),
-      })
-      if (saveVersion === version) {
-        autoSaveStatus.value = 'saved'
-        setTimeout(() => {
-          if (autoSaveStatus.value === 'saved') autoSaveStatus.value = 'idle'
-        }, 3000)
-      }
-    } catch {
-      if (saveVersion === version) {
-        autoSaveStatus.value = 'error'
-      }
-    }
-  }
+  const autoSave = useAutoSave(async () => {
+    await updateMutation.mutateAsync({
+      name: workflowName.value,
+      definition: buildDefinition(),
+    })
+  })
 
   // execution
 
-  const isRunning = ref(false)
-  const runResult = ref<WorkflowRunResponse | null>(null)
-  const runError = ref<string | null>(null)
+  const execution = useWorkflowExecution(
+    workspaceId,
+    workflowId,
+    autoSave.status,
+    autoSave.flush,
+  )
 
-  async function executeRun() {
-    flushSave()
-    // wait for any in-flight save to complete
-    if (autoSaveStatus.value === 'saving') {
-      await new Promise<void>((resolve) => {
-        const unwatch = watch(autoSaveStatus, (val) => {
-          if (val !== 'saving') {
-            unwatch()
-            resolve()
-          }
-        })
-      })
-    }
+  // selection
 
-    isRunning.value = true
-    runResult.value = null
-    runError.value = null
-    try {
-      runResult.value = await runWorkflow(workspaceId.value, workflowId.value)
-      queryClient.invalidateQueries({ queryKey: ['executions', workspaceId.value, workflowId.value] })
-    } catch (err: unknown) {
-      runError.value = err instanceof Error ? err.message : 'Execution failed.'
-    } finally {
-      isRunning.value = false
-    }
-  }
+  const selectedNodeId = ref<string | null>(null)
+  const selectedNode = computed(() =>
+    selectedNodeId.value ? nodes.value.find((n) => n.id === selectedNodeId.value) ?? null : null,
+  )
 
   // vueflow event handlers
 
@@ -179,9 +94,6 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
   onEdgesChange((changes) => applyEdgeChanges(changes))
   onConnect((params) => addEdges(params))
 
-  // pane-click fires on the same DOM click as node-click when the event
-  // propagates through the VueFlow container. Guard with a flag so pane-click
-  // never stomps a node-click that just ran on the same tick.
   let nodeClickedThisTick = false
 
   function onNodeClick(nodeEvent: { event: MouseEvent; node: Node }) {
@@ -199,19 +111,15 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
     const node = nodes.value.find((n) => n.id === nodeId)
     if (node) {
       node.data = { ...node.data, config }
-      scheduleAutoSave()
+      autoSave.schedule()
     }
   }
 
   function handleRemoveNode(nodeId: string) {
-    if (selectedNodeId.value === nodeId) {
-      selectedNodeId.value = null
-    }
-    edges.value = edges.value.filter(
-      (e) => e.source !== nodeId && e.target !== nodeId,
-    )
+    if (selectedNodeId.value === nodeId) selectedNodeId.value = null
+    edges.value = edges.value.filter((e) => e.source !== nodeId && e.target !== nodeId)
     nodes.value = nodes.value.filter((n) => n.id !== nodeId)
-    scheduleAutoSave()
+    autoSave.schedule()
   }
 
   function onDrop(event: DragEvent) {
@@ -241,14 +149,12 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
     }
     nodes.value.push(newNode)
     selectedNodeId.value = newNode.id
-    scheduleAutoSave()
+    autoSave.schedule()
   }
 
   function onDragOver(event: DragEvent) {
     event.preventDefault()
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'move'
-    }
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
   }
 
   // watchers
@@ -256,14 +162,14 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
   watch(
     () => edges.value.length,
     (newLen, oldLen) => {
-      if (loaded.value && newLen !== oldLen) scheduleAutoSave()
+      if (loaded.value && newLen !== oldLen) autoSave.schedule()
     },
   )
 
   watch(
     () => nodes.value.map((n) => `${n.id}:${Math.round(n.position.x)},${Math.round(n.position.y)}`).join('|'),
     () => {
-      if (loaded.value) scheduleAutoSave()
+      if (loaded.value) autoSave.schedule()
     },
   )
 
@@ -300,29 +206,35 @@ export function useWorkflowEditor(workspaceId: Ref<string>, workflowId: Ref<stri
   )
 
   return {
-    // state
     nodes,
     edges,
     isLoading,
-    selectedNodeId,
-    selectedNode,
-    editingName,
-    workflowName,
-    autoSaveStatus,
-    isRunning,
-    runResult,
-    runError,
-    // actions
-    goBack: flushSave,
-    startEditName,
-    finishEditName,
-    saveWorkflow,
-    executeRun,
-    onNodeClick,
-    onPaneClick,
+    selection: reactive({
+      nodeId: selectedNodeId,
+      node: selectedNode,
+      onNodeClick,
+      onPaneClick,
+      updateConfig: handleUpdateConfig,
+      removeNode: handleRemoveNode,
+    }),
+    nameEditor: reactive({
+      editing: editingName,
+      name: workflowName,
+      start: startEditName,
+      finish: finishEditName,
+    }),
+    autoSave: reactive({
+      status: autoSave.status,
+      save: autoSave.saveNow,
+      flush: autoSave.flush,
+    }),
+    execution: reactive({
+      isRunning: execution.isRunning,
+      result: execution.runResult,
+      error: execution.runError,
+      run: execution.executeRun,
+    }),
     onDrop,
     onDragOver,
-    handleUpdateConfig,
-    handleRemoveNode,
   }
 }

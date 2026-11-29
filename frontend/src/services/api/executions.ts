@@ -1,12 +1,12 @@
-import type { WorkflowRunResponse, ExecutionListItem, ExecutionDetail } from '@/types/execution'
+import type { WorkflowRunQueued, ExecutionListItem, ExecutionDetail } from '@/types/execution'
 import { request } from './client'
 
 export async function runWorkflow(
   workspaceId: string,
   workflowId: string,
   fetchFn: typeof fetch = fetch,
-): Promise<WorkflowRunResponse> {
-  return request<WorkflowRunResponse>(
+): Promise<WorkflowRunQueued> {
+  return request<WorkflowRunQueued>(
     `/api/workspaces/${workspaceId}/workflows/${workflowId}/run`,
     { method: 'POST' },
     fetchFn,

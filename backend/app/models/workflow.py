@@ -25,6 +25,10 @@ class Workflow(SQLModel, table=True):
     definition: dict[str, Any] = Field(
         default_factory=_empty_definition, sa_column=Column(JSONB, nullable=False)
     )
+    trigger_cursor: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONB, nullable=False, server_default="{}"),
+    )
     is_active: bool = Field(default=True)
     is_archived: bool = Field(default=False)
     created_by: uuid.UUID = Field(foreign_key="user.id")

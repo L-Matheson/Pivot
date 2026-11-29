@@ -6,7 +6,7 @@ import UiCard from '@/components/ui/card.vue'
 import UiEmptyState from '@/components/ui/empty-state.vue'
 import UiSpinner from '@/components/ui/spinner.vue'
 import { Plus, Plug, Trash2, FlaskConical, CheckCircle, AlertCircle, Clock } from 'lucide-vue-next'
-import { useConnectionList, useDeleteConnection, useTestConnection, useOAuthAuthorize } from '@/composables/useConnections'
+import { useConnectionList, useConnections } from '@/composables/useConnections'
 import { CONNECTOR_REGISTRY, SLUG_TO_CONNECTOR, connectorsByStatus } from '@/features/connections/registry'
 import type { ConnectionListItem } from '@/types/connection'
 
@@ -18,9 +18,7 @@ const workspaceId = ref(route.params.workspaceId as string)
 // data
 
 const { data: connections, isLoading, error } = useConnectionList(workspaceId)
-const deleteMutation = useDeleteConnection(workspaceId)
-const testMutation = useTestConnection(workspaceId)
-const authorizeMutation = useOAuthAuthorize(workspaceId)
+const { remove, test, authorize } = useConnections(workspaceId)
 
 // computed
 
@@ -42,7 +40,7 @@ const connectError = ref<string | null>(null)
 async function handleConnect(provider: string) {
   connectError.value = null
   try {
-    const { authorize_url } = await authorizeMutation.mutateAsync(provider)
+    const { authorize_url } = await authorize.mutateAsync(provider)
     window.location.href = authorize_url
   } catch (err: unknown) {
     connectError.value = err instanceof Error ? err.message : 'Failed to start authorization.'
@@ -50,12 +48,12 @@ async function handleConnect(provider: string) {
 }
 
 async function handleDelete(connectionId: string) {
-  await deleteMutation.mutateAsync(connectionId)
+  await remove.mutateAsync(connectionId)
 }
 
 async function handleTest(connectionId: string) {
   try {
-    const result = await testMutation.mutateAsync(connectionId)
+    const result = await test.mutateAsync(connectionId)
     testResults.value[connectionId] = { ok: result.ok, message: result.message }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Test failed.'
@@ -130,7 +128,7 @@ function statusColor(status: string) {
                 <UiButton
                   variant="ghost"
                   size="sm"
-                  :disabled="testMutation.isPending.value"
+                  :disabled="test.isPending.value"
                   @click="handleTest(conn.id)"
                 >
                   <FlaskConical class="h-3.5 w-3.5" />
@@ -138,7 +136,7 @@ function statusColor(status: string) {
                 <UiButton
                   variant="ghost"
                   size="sm"
-                  :disabled="deleteMutation.isPending.value"
+                  :disabled="remove.isPending.value"
                   @click="handleDelete(conn.id)"
                 >
                   <Trash2 class="h-3.5 w-3.5 text-destructive" />
@@ -175,7 +173,7 @@ function statusColor(status: string) {
           <div
             v-for="provider in availableIntegrations"
             :key="provider.slug"
-            class="group flex items-center gap-3 rounded-lg border p-3 transition-colors hover:border-primary/40"
+            class="group flex items-center gap-3 rounded-lg border p-3 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md hover:shadow-primary/10"
           >
             <div :class="['rounded-md p-2', provider.bg]">
               <component :is="provider.icon" :class="['h-4 w-4', provider.color]" />
@@ -184,7 +182,7 @@ function statusColor(status: string) {
             <UiButton
               v-if="provider.authMethod === 'oauth2'"
               size="sm"
-              :disabled="authorizeMutation.isPending.value"
+              :disabled="authorize.isPending.value"
               @click="handleConnect(provider.slug)"
             >
               {{ connectedProviderSlugs.has(provider.slug) ? 'Add another' : 'Connect' }}

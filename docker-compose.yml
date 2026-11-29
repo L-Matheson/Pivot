@@ -70,6 +70,31 @@ services:
       retries: 30
       start_period: 20s
 
+  celery-worker:
+    <<: *backend
+    command: sh -c "uv sync --frozen && uv run celery -A app.worker.celery_app worker --loglevel=info --concurrency=2"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+        required: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "print('ok')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+  celery-beat:
+    <<: *backend
+    command: sh -c "uv sync --frozen && uv run celery -A app.worker.celery_app beat --loglevel=info"
+    depends_on:
+      redis:
+        condition: service_healthy
+
   frontend:
     build:
       context: .

@@ -15,7 +15,7 @@ import {
   Clock,
   Settings,
   LogOut,
-  ChevronLeft,
+  ChevronsUpDown,
 } from 'lucide-vue-next'
 
 // routing & stores
@@ -80,21 +80,24 @@ watch(
 
 <template>
   <div class="flex h-screen overflow-hidden">
-    <aside class="flex w-56 flex-col border-r bg-sidebar">
-      <div class="flex items-center gap-3 border-b px-4 py-3">
-        <RouterLink
-          to="/workspaces"
-          class="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-        >
-          <ChevronLeft class="h-4 w-4" />
-        </RouterLink>
+    <aside class="flex w-60 flex-col border-r bg-sidebar">
+      <RouterLink
+        to="/workspaces"
+        class="group flex items-center gap-3 border-b px-4 py-3 transition-colors hover:bg-sidebar-accent"
+      >
         <UiAvatar :name="workspaceStore.current?.name" size="sm" />
-        <span class="truncate text-sm font-semibold text-sidebar-foreground">
-          {{ workspaceStore.current?.name ?? 'Loading...' }}
-        </span>
-      </div>
+        <div class="flex-1 min-w-0">
+          <span class="block truncate text-sm font-semibold text-sidebar-foreground">
+            {{ workspaceStore.current?.name ?? 'Loading...' }}
+          </span>
+          <span class="text-xs text-muted-foreground group-hover:text-sidebar-accent-foreground">
+            Switch workspace
+          </span>
+        </div>
+        <ChevronsUpDown class="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-sidebar-accent-foreground" />
+      </RouterLink>
 
-      <nav class="flex-1 px-2 py-3">
+      <nav class="flex-1 px-2 py-3 gap-1 flex flex-col overflow-y-auto">
         <RouterLink
           v-for="item in navItems"
           :key="item.name"

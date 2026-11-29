@@ -6,6 +6,11 @@ export interface NodeResultResponse {
   duration_ms: number
 }
 
+export interface WorkflowRunQueued {
+  execution_id: string
+  status: 'queued'
+}
+
 export interface WorkflowRunResponse {
   execution_id: string
   status: 'completed' | 'failed'
@@ -18,7 +23,7 @@ export interface ExecutionListItem {
   id: string
   workflow_id: string
   triggered_by: string
-  status: 'running' | 'completed' | 'failed'
+  status: 'queued' | 'running' | 'completed' | 'failed'
   error: string | null
   started_at: string | null
   finished_at: string | null
@@ -42,7 +47,7 @@ export interface ExecutionDetail {
   id: string
   workflow_id: string
   triggered_by: string
-  status: 'running' | 'completed' | 'failed'
+  status: 'queued' | 'running' | 'completed' | 'failed'
   error: string | null
   started_at: string | null
   finished_at: string | null

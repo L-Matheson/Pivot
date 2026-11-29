@@ -1,4 +1,5 @@
 import type { Component } from 'vue'
+import EmailTriggerConfig from './EmailTriggerConfig.vue'
 import SendEmailConfig from './SendEmailConfig.vue'
 import WriteSpreadsheetConfig from './WriteSpreadsheetConfig.vue'
 import ApprovalConfig from './ApprovalConfig.vue'
@@ -16,6 +17,7 @@ import ConnectionRequiredConfig from './ConnectionRequiredConfig.vue'
 import FallbackConfig from './FallbackConfig.vue'
 
 export const nodeConfigComponents: Record<string, Component> = {
+  email_trigger: EmailTriggerConfig,
   send_email: SendEmailConfig,
   write_spreadsheet: WriteSpreadsheetConfig,
   approval: ApprovalConfig,
