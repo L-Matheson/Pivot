@@ -72,3 +72,8 @@ See `CLAUDE.md` for the full command reference.
 **Next**: custom roles and permissions, workflow storage, connection infrastructure, then the execution engine and visual editor.
 
 See `docs/NEXT_STEPS.md` for the detailed checklist and `IMPLEMENTATION_PLAN.md` for the full spec.
+
+<img width="1892" height="905" alt="image" src="https://github.com/user-attachments/assets/07737f55-1d8f-461a-9430-20261b9e7f4b" />
+
+<img width="1887" height="909" alt="image" src="https://github.com/user-attachments/assets/6b072cb3-1f9f-459f-8e36-d79af6d02540" />
+
